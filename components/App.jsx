@@ -78,6 +78,16 @@ function App() {
   var _cj = React.useState(null), cardJump = _cj[0], setCardJump = _cj[1];
   var _ed = React.useState(false), editing = _ed[0], setEditing = _ed[1];
   var _ae = React.useState(false), annotError = _ae[0], setAnnotError = _ae[1];
+  var _se = React.useState(false), storeError = _se[0], setStoreError = _se[1];
+
+  /* Progress saved in another tab of this site shows up here too. */
+  React.useEffect(function () {
+    function onStorage(e) { if (e.key === STORE_KEY) setSt(withDefaults(loadState())); }
+    function onStoreErr() { setStoreError(true); }
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('store-error', onStoreErr);
+    return function () { window.removeEventListener('storage', onStorage); window.removeEventListener('store-error', onStoreErr); };
+  }, []);
 
   React.useEffect(function () {
     function onErr() { setAnnotError(true); }
@@ -158,6 +168,7 @@ function App() {
     <StoreCtx.Provider value={store}>
       <TopBar route={route} mistakes={mistakes} theme={theme} editing={editing} onToggleEdit={function () { setEditing(!editing); }} onSearch={function () { setSearching(true); }} onToggleTheme={function () { setTheme(theme === 'dark' ? 'light' : 'dark'); }} />
       {annotError ? <div className="toast" role="alert">Your notes could not be saved: browser storage is full. Clear some drawings or highlights. <button type="button" className="link" onClick={function () { setAnnotError(false); }}>Dismiss</button></div> : null}
+      {storeError ? <div className="toast" role="alert">Your progress could not be saved: browser storage is full or blocked. <button type="button" className="link" onClick={function () { setStoreError(false); }}>Dismiss</button></div> : null}
       {searching ? <SearchDialog onClose={function () { setSearching(false); }} onOpen={openResult} /> : null}
       <div id="page-root">{page}</div>
       <EditLayer pageKey={pageKey} active={editing} onDone={function () { setEditing(false); }} />

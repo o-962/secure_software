@@ -98,9 +98,6 @@ function ChapterView(props) {
     store.up(function (s) { var c = Object.assign({}, s.cur); c[ch.id] = id; return Object.assign({}, s, { cur: c }); });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-  function markDone(id, r, n) {
-    store.up(function (s) { var d = Object.assign({}, s.done); d[id] = Math.round(100 * r / n); return Object.assign({}, s, { done: d }); });
-  }
 
   var pool = React.useMemo(function () {
     var p = [];
@@ -117,7 +114,7 @@ function ChapterView(props) {
         <p className="eyebrow">Lesson {ch.lessons.indexOf(ls) + 1} of {ch.lessons.length} · {ls.src}</p>
         <h2>{ls.t}</h2>
         <div className="body" dangerouslySetInnerHTML={{ __html: prettyLists(ls.body) }} />
-        <Quiz key={ls.id} anchor={'quiz-' + ls.id} title="Check your understanding" qs={ls.quiz} onFinish={function (r, n) { markDone(ls.id, r, n); }} />
+        <Quiz key={ls.id} anchor={'quiz-' + ls.id} title="Check your understanding" qs={ls.quiz} sessionKey={'quiz:' + ls.id} doneId={ls.id} />
       </article>
     );
   } else if (cur.type === 'group') {
@@ -130,7 +127,7 @@ function ChapterView(props) {
         <p className="eyebrow">Practice set</p>
         <h2>{g.t}</h2>
         <p>Scenario questions that connect several lessons: {linked.map(function (id) { return lidx[id] ? lidx[id].lesson.t : id; }).join(', ')}.</p>
-        <Quiz key={g.id} anchor={'quiz-' + g.id} qs={g.qs} showSource onJump={props.onJump} onFinish={function (r, n) { markDone(g.id, r, n); }} />
+        <Quiz key={g.id} anchor={'quiz-' + g.id} qs={g.qs} showSource onJump={props.onJump} sessionKey={'quiz:' + g.id} doneId={g.id} />
       </article>
     );
   } else if (cur.type === 'exam') {

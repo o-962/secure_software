@@ -103,12 +103,68 @@ function loadState() {
   try { var raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : {}; } catch (e) { return {}; }
 }
 function saveState(st) {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); } catch (e) { /* storage may be blocked */ }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); }
+  catch (e) { window.dispatchEvent(new Event('store-error')); /* storage full or blocked */ }
 }
+/* sess: saved quiz/exam attempts, keyed "quiz:<id>" or "exam:<id>" (see useSession). */
 function withDefaults(st) {
-  return Object.assign({ ans: {}, done: {}, cards: {}, cur: {}, mockBest: null }, st);
+  return Object.assign({ ans: {}, done: {}, cards: {}, cur: {}, mockBest: null, sess: {} }, st);
 }
 function useStore() { return React.useContext(StoreCtx); }
+
+/* ---------- Saved attempts ----------
+   A session holds everything you did in one quiz or exam, so leaving the page or reloading
+   shows it again exactly as you left it:
+     p:  picks (option index for MCQs, true/false for checked calculations and self-marked written answers)
+     cv: calculation field values   ck: calculation "checked" flags
+     tx: written-answer text        sh: model answer shown
+     ov: your manual "count as correct / wrong" overrides
+     qs: the question ids of an exam attempt (exams pick questions at random)
+     sub: exam submitted
+   Without a key (the mistakes list) the session lives in component state only. */
+var EMPTY_SESS = {};
+function useSession(key) {
+  var store = useStore();
+  var _l = React.useState(EMPTY_SESS), local = _l[0], setLocal = _l[1];
+  var up = store.up;
+  var update = React.useCallback(function (fn) {
+    if (!key) { setLocal(function (prev) { return fn(prev) || EMPTY_SESS; }); return; }
+    up(function (st) {
+      var sess = Object.assign({}, st.sess);
+      var next = fn(sess[key] || EMPTY_SESS);
+      if (next) sess[key] = next; else delete sess[key];
+      return Object.assign({}, st, { sess: sess });
+    });
+  }, [key, up]);
+  return [key ? (store.st.sess[key] || EMPTY_SESS) : local, update];
+}
+function setField(sess, field, id, v) {
+  var m = Object.assign({}, sess[field]);
+  if (v === undefined) delete m[id]; else m[id] = v;
+  var out = Object.assign({}, sess); out[field] = m;
+  return out;
+}
+function clearQuestion(sess, id) {
+  var out = sess;
+  ['p', 'cv', 'ck', 'tx', 'sh', 'ov'].forEach(function (f) {
+    if (out[f] && out[f][id] !== undefined) out = setField(out, f, id, undefined);
+  });
+  return out;
+}
+/* Result from the answer itself, then the result after your override (if any). */
+function naturalOk(q, s) {
+  var p = (s.p || {})[q.id];
+  if (q.calc) return calcAllOk(q, (s.cv || {})[q.id]);
+  if (q.open) return p === true;
+  return p === q.a;
+}
+function effectiveOk(q, s) {
+  var o = (s.ov || {})[q.id];
+  return o !== undefined ? o : naturalOk(q, s);
+}
+function touchedQ(q, s) {
+  return ['p', 'cv', 'ck', 'tx', 'sh', 'ov'].some(function (f) { return s[f] && s[f][q.id] !== undefined; });
+}
 
 function getTheme() {
   try { var t = localStorage.getItem(THEME_KEY); if (t === 'dark' || t === 'light') return t; } catch (e) {}

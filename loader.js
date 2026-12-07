@@ -13,15 +13,15 @@
     "data/patterns.js?v=b36ee28229"
 ];
   var components = [
-    "components/store.jsx?v=737800ebf2",
-    "components/Quiz.jsx?v=9ec8652cf0",
-    "components/Exam.jsx?v=dda9105381",
-    "components/Chapter.jsx?v=3478076930",
+    "components/store.jsx?v=2ecee5dda0",
+    "components/Quiz.jsx?v=be6202c66f",
+    "components/Exam.jsx?v=f51c98b2a1",
+    "components/Chapter.jsx?v=c4161d361f",
     "components/Home.jsx?v=3cd898fa9c",
     "components/Review.jsx?v=f3b11a23bc",
     "components/Search.jsx?v=043c205faf",
     "components/Notes.jsx?v=fe7c763b6e",
-    "components/App.jsx?v=98e6bb799c"
+    "components/App.jsx?v=495a99552c"
 ];
   var html = '';
   data.forEach(function (src) { html += '<script src="' + src + '"><\/script>'; });
