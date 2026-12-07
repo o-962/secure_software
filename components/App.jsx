@@ -1,6 +1,7 @@
 /* App shell: hash routing, the store provider, the top bar (with dark mode and a phone menu), and the mock exam page. */
 
-var ROUTES = ['home', 'ch1', 'mock', 'cards', 'notes', 'mistakes'];
+/* Chapter routes come from the course data, so a new data/chN.js only needs adding to update_versions.py. */
+var ROUTES = ['home'].concat(window.COURSE.chapters.map(function (c) { return c.id; }), ['mock', 'cards', 'notes', 'mistakes']);
 
 function currentRoute() {
   var h = (location.hash || '').replace('#', '');
@@ -9,14 +10,15 @@ function currentRoute() {
 
 function TopBar(props) {
   var _o = React.useState(false), open = _o[0], setOpen = _o[1];
-  var links = [
-    { r: 'home', t: 'Home' },
-    { r: 'ch1', t: 'Chapter 1 · Intro to Software Security' },
+  /* Chapters show as "Ch 1" in the desktop bar and with their full title in the phone menu. */
+  var links = [{ r: 'home', t: 'Home' }].concat(window.COURSE.chapters.map(function (c) {
+    return { r: c.id, t: 'Ch ' + c.n, long: c.label + ' · ' + c.title };
+  }), [
     { r: 'mock', t: 'Mock exam' },
     { r: 'cards', t: 'Flashcards' },
     { r: 'notes', t: 'Notes' },
     { r: 'mistakes', t: 'My mistakes' + (props.mistakes ? ' (' + props.mistakes + ')' : '') }
-  ];
+  ]);
   React.useEffect(function () { setOpen(false); }, [props.route]);
   var dark = props.theme === 'dark';
   return (
@@ -24,7 +26,11 @@ function TopBar(props) {
       <div className="wrap top-in">
         <nav className={'nav' + (open ? ' open' : '')} id="main-nav">
           {links.map(function (l) {
-            return <a key={l.r} href={'#' + l.r} className={props.route === l.r ? 'on' : ''} aria-current={props.route === l.r ? 'page' : undefined}>{l.t}</a>;
+            return (
+              <a key={l.r} href={'#' + l.r} className={props.route === l.r ? 'on' : ''} aria-current={props.route === l.r ? 'page' : undefined} title={l.long}>
+                {l.long ? <span><span className="nav-short">{l.t}</span><span className="nav-long">{l.long}</span></span> : l.t}
+              </a>
+            );
           })}
         </nav>
         <div className="top-actions">
@@ -50,12 +56,13 @@ function MockPage(props) {
     <div className="wrap page narrow">
       <h1>Mock exam</h1>
       <p className="lead">Multiple choice in the usual exam style (close options plus "Both", "All of the above" and "None of the above"), then written "describe and explain" questions with model answers.</p>
-      <Exam key="practice" examId="mock" isMock title="Practice mock exam: Chapter 1" onJump={props.onJump}
-        note="20 multiple-choice questions picked at random each attempt, then written questions. None of them appear in the lessons."
+      <Exam key="practice" examId="mock" isMock title={'Practice mock exam: Chapters 1-' + window.COURSE.chapters.length} onJump={props.onJump}
+        note="30 multiple-choice questions and 4 written questions picked at random from all chapters each attempt. None of them appear in the lessons."
         build={function () {
           var m = window.COURSE.mock;
-          var mcq = shuffled(m.filter(function (q) { return !q.open && !q.calc; })).slice(0, 20);
-          return mcq.concat(m.filter(function (q) { return q.calc; }), m.filter(function (q) { return q.open; }));
+          var mcq = shuffled(m.filter(function (q) { return !q.open && !q.calc; })).slice(0, 30);
+          var open = shuffled(m.filter(function (q) { return q.open; })).slice(0, 4);
+          return mcq.concat(m.filter(function (q) { return q.calc; }), open);
         }} />
     </div>
   );
@@ -161,7 +168,7 @@ function App() {
       ) : null}
       <footer className="foot">
         <div className="wrap foot-in">
-          <p>Source: Topic 1, Introduction to Software Security (PSUT 13434 Secure Software Development slides, adapted from Core Software Security by Ransome and Misra). Progress is saved in this browser only.</p>
+          <p>Source: Topics 1-6 of the PSUT 13434 Secure Software Development slides (Topic 1 adapted from Core Software Security by Ransome and Misra; Topics 5-6 from The Web Application Hacker's Handbook by Stuttard and Pinto). Progress is saved in this browser only.</p>
           {!confirmReset
             ? <button type="button" className="btn ghost small" onClick={function () { setConfirmReset(true); }}>Reset progress</button>
             : <span className="row">

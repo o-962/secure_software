@@ -4,19 +4,24 @@
 (function () {
   var data = [
     "data/ch1.js?v=82d9ed9d7c",
-    "data/mock.js?v=149548d026",
-    "data/patterns.js?v=de1b4b9e6a"
+    "data/ch2.js?v=c17a739d2c",
+    "data/ch3.js?v=ba353e5dc4",
+    "data/ch4.js?v=c252250362",
+    "data/ch5.js?v=be2bfb4e47",
+    "data/ch6.js?v=4881d7cdc2",
+    "data/mock.js?v=e3d91ef325",
+    "data/patterns.js?v=b36ee28229"
 ];
   var components = [
     "components/store.jsx?v=737800ebf2",
     "components/Quiz.jsx?v=9ec8652cf0",
     "components/Exam.jsx?v=dda9105381",
     "components/Chapter.jsx?v=3478076930",
-    "components/Home.jsx?v=ebfa84ccc3",
+    "components/Home.jsx?v=3cd898fa9c",
     "components/Review.jsx?v=f3b11a23bc",
     "components/Search.jsx?v=043c205faf",
-    "components/Notes.jsx?v=791be49017",
-    "components/App.jsx?v=013c041c4b"
+    "components/Notes.jsx?v=fe7c763b6e",
+    "components/App.jsx?v=98e6bb799c"
 ];
   var html = '';
   data.forEach(function (src) { html += '<script src="' + src + '"><\/script>'; });

@@ -72,6 +72,7 @@ p{margin:0 0 1em}
 .nav a{flex:none;padding:8px 14px;border-radius:8px;color:var(--mute);text-decoration:none;font-size:15px;white-space:nowrap}
 .nav a:hover{color:var(--ink);background:var(--surface)}
 .nav a.on{color:var(--acc);background:var(--acc-soft);font-weight:500}
+.nav .nav-long{display:none}
 
 .top-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
 .theme-btn,.menu-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;min-width:40px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
@@ -426,6 +427,7 @@ body.editing{padding-bottom:200px}
 .nav{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:2px;padding:10px clamp(16px,3.5vw,48px) 16px;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 12px 24px var(--shadow)}
 .nav.open{display:flex}
 .nav a{padding:12px 14px;font-size:16px}
+.nav .nav-short{display:none}.nav .nav-long{display:inline}
 }
 @media (max-width:900px){
 .ch-grid{grid-template-columns:minmax(0,1fr);gap:20px}

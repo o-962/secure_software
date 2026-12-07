@@ -15,7 +15,7 @@ import os
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 # Load order matters: course data first, then normalization (store.jsx), then the UI, then App last.
-DATA = ['ch1.js', 'mock.js', 'patterns.js']
+DATA = ['ch1.js', 'ch2.js', 'ch3.js', 'ch4.js', 'ch5.js', 'ch6.js', 'mock.js', 'patterns.js']
 COMPONENTS = ['store.jsx', 'Quiz.jsx', 'Exam.jsx', 'Chapter.jsx', 'Home.jsx', 'Review.jsx', 'Search.jsx', 'Notes.jsx', 'App.jsx']
 
 

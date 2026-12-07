@@ -5,6 +5,11 @@ A study site for Secure Software Development (PSUT 13434): short lessons, quizze
 Chapters:
 
 1. Introduction to Software Security
+2. SDLC and the Security Development Lifecycle
+3. Software Security Maturity Models
+4. Application Security Vulnerabilities
+5. Core Defense Mechanisms
+6. Secure Authentication
 
 ## Run it
 
@@ -20,11 +25,11 @@ Then open http://localhost:8766.
 
 - `index.html`: the page, styles, and script tags.
 - `components/`: React components in JSX.
-- `data/`: course content (`ch1.js` lessons, practice sets, final exam, flashcards; `mock.js` practice mock; `patterns.js` "Both / All / None" questions).
+- `data/`: course content (`ch1.js` to `ch6.js` lessons, practice sets, final exam, flashcards; `mock.js` practice mock; `patterns.js` "Both / All / None" questions).
 
 ## Adding a chapter
 
-Add `data/ch2.js` (same shape as `ch1.js`), add it to `DATA` in `update_versions.py`, add `'ch2'` to `ROUTES` and the nav links in `components/App.jsx`, then run:
+Add `data/ch7.js` (same shape as `ch1.js`) and add it to `DATA` in `update_versions.py`. The routes, the top bar, the home page and the flashcard filter all read the chapter list from the data, so nothing else needs editing. Then run:
 
 ```
 python update_versions.py

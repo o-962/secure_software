@@ -1,4 +1,6 @@
-/* Edit mode: works on every page. Highlight any text, draw over the page, and pin notes.
+/* Edit mode: works on every page. Highlight any text, draw over the page, pin notes, and change text.
+   - Text edits are saved like highlights (the old text plus the words around it, and the new text)
+     and are written into the page's text again every time the page renders.
    - Text highlights use the CSS Custom Highlight API: they are painted over the text without
      changing the page's DOM, so they cannot break React or the quizzes.
    - Highlights and notes are anchored by their text plus the words around it, so they find
@@ -130,6 +132,33 @@ function caretOffset(idx, x, y) {
   return offsetOf(idx, node, off);
 }
 
+/* Replace the page text between offsets s and e with rep. Only the text of text nodes changes;
+   elements stay where they are, so bold words or links inside a selection keep working. */
+function replaceText(idx, s, e, rep) {
+  if (s === e) {
+    for (var k = 0; k < idx.nodes.length; k++) {
+      var n0 = idx.nodes[k][0], st0 = idx.nodes[k][1];
+      if (s >= st0 && s <= st0 + n0.data.length) { n0.data = n0.data.slice(0, s - st0) + rep + n0.data.slice(s - st0); return; }
+    }
+    return;
+  }
+  var first = true;
+  for (var i = 0; i < idx.nodes.length; i++) {
+    var node = idx.nodes[i][0], st = idx.nodes[i][1], len = node.data.length;
+    var ns = Math.max(s, st), ne = Math.min(e, st + len);
+    if (ns >= ne) continue;
+    var d = node.data;
+    node.data = d.slice(0, ns - st) + (first ? rep : '') + d.slice(ne - st);
+    first = false;
+  }
+}
+/* Where an applied text edit is now: the start offset of its new text, or -1. */
+function editPos(idx, m) {
+  var full = idx.text.indexOf(m.pre + m.r + m.suf);
+  if (full >= 0) return full + m.pre.length;
+  return m.r ? idx.text.indexOf(m.r) : -1;
+}
+
 /* ---------- Ink helpers ---------- */
 function inkPath(p) {
   if (!p.length) return '';
@@ -155,7 +184,8 @@ var TOOL_HINTS = {
   pen: 'Draw anywhere on the page.',
   marker: 'Draw a see-through marker anywhere on the page.',
   eraser: 'Drag over a drawing to erase it.',
-  note: 'Click any spot in the text to pin a note there.'
+  note: 'Click any spot in the text to pin a note there.',
+  text: 'Select any text on the page and type the new text. Click changed text to change it again or put the old text back.'
 };
 
 function NoteDialog(props) {
@@ -173,13 +203,13 @@ function NoteDialog(props) {
         <h3>{props.title}</h3>
         {props.quote ? <blockquote className="note-quote">{props.quote}</blockquote> : null}
         <label className="sr" htmlFor="note-text">Note</label>
-        <textarea id="note-text" ref={ref} rows={5} value={v} placeholder="Write your note..." onChange={function (e) { setV(e.target.value); }}
-          onKeyDown={function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) props.onSave(v.trim()); }} />
+        <textarea id="note-text" ref={ref} rows={5} value={v} placeholder={props.title === 'Edit text' ? 'Type the new text...' : 'Write your note...'} onChange={function (e) { setV(e.target.value); }}
+          onKeyDown={function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) props.onSave(v); }} />
         <div className="row note-dialog-actions">
-          {props.onDelete ? <button type="button" className="btn ghost danger-text" onClick={props.onDelete}>Delete</button> : <span />}
+          {props.onDelete ? <button type="button" className="btn ghost danger-text" onClick={props.onDelete}>{props.deleteLabel || 'Delete'}</button> : <span />}
           <span className="row">
             <button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button>
-            <button type="button" className="btn" onClick={function () { props.onSave(v.trim()); }}>Save</button>
+            <button type="button" className="btn" onClick={function () { props.onSave(v); }}>Save</button>
           </span>
         </div>
       </div>
@@ -201,6 +231,7 @@ function EditLayer(props) {
   var _cur = React.useState(null), current = _cur[0], setCurrent = _cur[1];  // stroke being drawn
   var history = React.useRef([]);
   var located = React.useRef({});
+  var applied = React.useRef({});   // text edits currently written into the page: id -> { q, r, pre, suf }
   var drawing = React.useRef(null);
   var active = props.active;
 
@@ -212,7 +243,7 @@ function EditLayer(props) {
     redoStack.current = [];
   }
   function commit() { saveMarks(); }
-  React.useEffect(function () { history.current = []; redoStack.current = []; setPop(null); setDialog(null); setConfirmClear(false); }, [key]);
+  React.useEffect(function () { history.current = []; redoStack.current = []; applied.current = {}; setPop(null); setDialog(null); setConfirmClear(false); }, [key]);
 
   /* Ctrl+Z / Cmd+Z undo, Ctrl+Y or Ctrl+Shift+Z redo: on any page, unless typing in a field. */
   React.useEffect(function () {
@@ -232,8 +263,35 @@ function EditLayer(props) {
   var relayout = React.useCallback(function () {
     var root = pageRoot(); if (!root) return;
     var idx = buildIndex(root);
+    /* Text edits: put back the old text of edits that were removed or changed, then write the current ones. */
+    var edits = (MARKS.pages[key] ? MARKS.pages[key].marks : []).filter(function (m) { return m.type === 'edit'; });
+    var want = {};
+    edits.forEach(function (m) { want[m.id] = m.r; });
+    Object.keys(applied.current).forEach(function (id) {
+      var a = applied.current[id];
+      if (want[id] === a.r) return;
+      var full = idx.text.indexOf(a.pre + a.r + a.suf);
+      if (full >= 0) { var s0 = full + a.pre.length; replaceText(idx, s0, s0 + a.r.length, a.q); idx = buildIndex(root); }
+      delete applied.current[id];
+    });
+    edits.forEach(function (m) {
+      if (idx.text.indexOf(m.pre + m.r + m.suf) >= 0) { applied.current[m.id] = { q: m.q, r: m.r, pre: m.pre, suf: m.suf }; return; }
+      /* new text that contains the old text: never write it twice */
+      var done = applied.current[m.id];
+      if (done && done.r === m.r && m.r.indexOf(m.q) >= 0 && idx.text.indexOf(m.r) >= 0) return;
+      var se = locate(idx, m);
+      if (!se) return;
+      replaceText(idx, se[0], se[1], m.r);
+      idx = buildIndex(root);
+      applied.current[m.id] = { q: m.q, r: m.r, pre: m.pre, suf: m.suf };
+    });
     var groups = {}, pins = [], loc = {};
     (MARKS.pages[key] ? MARKS.pages[key].marks : []).forEach(function (m) {
+      if (m.type === 'edit') {
+        var p0 = editPos(idx, m);
+        if (p0 >= 0) loc[m.id] = { s: p0, e: p0 + Math.max(1, m.r.length) };
+        return;
+      }
       var se = locate(idx, m);
       if (!se) return;
       var r = rangeFromOffsets(idx, se[0], se[1]);
@@ -317,17 +375,48 @@ function EditLayer(props) {
     return function () { document.removeEventListener('mouseup', later); document.removeEventListener('touchend', later); };
   }, [active, tool, color, key]);
 
+  /* Edit text tool: select text, then type the new text in the dialog. */
+  React.useEffect(function () {
+    if (!active || tool !== 'text') return;
+    function pick() {
+      var s = window.getSelection(); var root = pageRoot();
+      if (!s || s.rangeCount === 0 || s.isCollapsed || !root) return;
+      var r = s.getRangeAt(0);
+      if (!root.contains(r.commonAncestorContainer)) return;
+      var idx = buildIndex(root);
+      var a = offsetOf(idx, r.startContainer, r.startOffset), b = offsetOf(idx, r.endContainer, r.endOffset);
+      if (a < 0 || b <= a) return;
+      if (!idx.text.slice(a, b).trim()) return;
+      var an = anchorFor(idx, a, b);
+      s.removeAllRanges();
+      setDialog({ mode: 'newedit', anchor: an, quote: null, value: an.q });
+    }
+    function later() { setTimeout(pick, 30); }
+    document.addEventListener('mouseup', later);
+    document.addEventListener('touchend', later);
+    return function () { document.removeEventListener('mouseup', later); document.removeEventListener('touchend', later); };
+  }, [active, tool, key]);
+
   /* Clicks on the page: open an existing highlight (highlight tool) or pin a note (note tool). */
   React.useEffect(function () {
     var root = pageRoot(); if (!root) return;
     function onClick(e) {
       if (!active) return;
-      if (tool !== 'highlight' && tool !== 'note') return;
+      if (tool !== 'highlight' && tool !== 'note' && tool !== 'text') return;
       var sel = window.getSelection();
       if (sel && !sel.isCollapsed) return;
       var idx = buildIndex(root);
       var off = caretOffset(idx, e.clientX, e.clientY);
       if (off < 0) return;
+      if (tool === 'text') {
+        var ed = null;
+        (MARKS.pages[key] ? MARKS.pages[key].marks : []).forEach(function (m) {
+          var l = located.current[m.id];
+          if (m.type === 'edit' && l && off >= l.s && off < l.e) ed = m;
+        });
+        if (ed) setDialog({ mode: 'edit', id: ed.id, quote: 'Old text: ' + ed.q, value: ed.r });
+        return;
+      }
       if (tool === 'highlight') {
         var hit = null;
         (MARKS.pages[key] ? MARKS.pages[key].marks : []).forEach(function (m) {
@@ -353,6 +442,17 @@ function EditLayer(props) {
   function patchMark(id, patch) { snapshot(); var m = findMark(id); if (m) Object.assign(m, patch); commit(); }
   function removeMark(id) { snapshot(); var p = pageData(key); p.marks = p.marks.filter(function (m) { return m.id !== id; }); commit(); setPop(null); setDialog(null); }
   function saveDialog(text) {
+    if (dialog.mode === 'newedit') {
+      if (text !== dialog.anchor.q) { snapshot(); pageData(key).marks.push({ id: markId(), type: 'edit', q: dialog.anchor.q, pre: dialog.anchor.pre, suf: dialog.anchor.suf, r: text, at: Date.now() }); commit(); }
+      setDialog(null);
+      return;
+    }
+    var em = findMark(dialog.id);
+    if (em && em.type === 'edit') {
+      if (text === em.q) removeMark(dialog.id); else patchMark(dialog.id, { r: text });
+      setDialog(null);
+      return;
+    }
     if (dialog.mode === 'new') {
       if (text) { snapshot(); pageData(key).marks.push({ id: markId(), type: 'note', q: dialog.anchor.q, pre: dialog.anchor.pre, suf: dialog.anchor.suf, c: 'yellow', note: text, at: Date.now() }); commit(); }
     } else {
@@ -448,11 +548,11 @@ function EditLayer(props) {
           <p className="edit-hint">{HAS_HIGHLIGHT_API || tool !== 'highlight' ? TOOL_HINTS[tool] : 'Text highlighting needs a newer browser (Chrome, Edge, Safari 17.2+, or Firefox 140+). Pen, marker, and notes still work.'}</p>
           <div className="edit-row">
             <div className="edit-group">
-              {[['highlight', 'Highlight'], ['pen', 'Pen'], ['marker', 'Marker'], ['eraser', 'Eraser'], ['note', 'Note']].map(function (t) {
+              {[['highlight', 'Highlight'], ['pen', 'Pen'], ['marker', 'Marker'], ['eraser', 'Eraser'], ['note', 'Note'], ['text', 'Edit text']].map(function (t) {
                 return <button key={t[0]} type="button" className={'tool-btn' + (tool === t[0] ? ' on' : '')} aria-pressed={tool === t[0]} onClick={function () { setTool(t[0]); setPop(null); }}>{t[1]}</button>;
               })}
             </div>
-            {tool !== 'eraser' && tool !== 'note' ? (
+            {tool !== 'eraser' && tool !== 'note' && tool !== 'text' ? (
               <div className="edit-group">
                 {MARK_COLORS.concat(tool === 'highlight' ? [] : [{ k: 'ink', t: 'Black / white' }, { k: 'red', t: 'Red' }]).map(function (c) {
                   return <button key={c.k} type="button" className={'ink-dot' + (color === c.k ? ' on' : '')} style={{ background: tool === 'highlight' ? undefined : inkColor(c.k) }}
@@ -491,9 +591,10 @@ function EditLayer(props) {
       ) : null}
 
       {dialog ? (
-        <NoteDialog title={dialog.mode === 'new' ? 'New note' : (dialogMark && dialogMark.type === 'hl' ? 'Note on highlight' : 'Note')}
-          quote={dialog.quote} value={dialogMark ? dialogMark.note : ''}
-          onSave={saveDialog} onClose={function () { setDialog(null); }}
+        <NoteDialog title={dialog.mode === 'newedit' || (dialogMark && dialogMark.type === 'edit') ? 'Edit text' : dialog.mode === 'new' ? 'New note' : (dialogMark && dialogMark.type === 'hl' ? 'Note on highlight' : 'Note')}
+          quote={dialog.quote} value={dialog.value !== undefined ? dialog.value : (dialogMark ? dialogMark.note : '')}
+          deleteLabel={dialogMark && dialogMark.type === 'edit' ? 'Put old text back' : null}
+          onSave={function (t) { saveDialog(dialog.mode === 'newedit' || (dialogMark && dialogMark.type === 'edit') ? t : t.trim()); }} onClose={function () { setDialog(null); }}
           onDelete={dialog.mode === 'edit' ? function () { if (dialogMark && dialogMark.type === 'hl') { patchMark(dialog.id, { note: '' }); setDialog(null); } else removeMark(dialog.id); } : null} />
       ) : null}
     </div>
@@ -542,6 +643,7 @@ function NotesPage(props) {
                 })}
               </ul>
             ) : null}
+            {p.marks.filter(function (m) { return m.type === 'edit'; }).length ? <p className="muted small">{p.marks.filter(function (m) { return m.type === 'edit'; }).length} text change(s) on this page.</p> : null}
             {p.ink.length ? <p className="muted small">{p.ink.length} drawing stroke{p.ink.length === 1 ? '' : 's'} on this page.</p> : null}
           </section>
         );

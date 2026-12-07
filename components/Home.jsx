@@ -19,7 +19,7 @@ function Home(props) {
     <div className="wrap home">
       <header className="intro">
         <h1>Secure Software Development</h1>
-        <p className="lead">Short lessons built from the Chapter 1 slides, with real examples for every idea. Each lesson ends with a quick check, practice sets connect the ideas, and the chapter ends with a final exam.</p>
+        <p className="lead">Short lessons built from the course slides (Topics 1-6), with real examples for every idea. Each lesson ends with a quick check, practice sets connect the ideas, and each chapter ends with a final exam.</p>
         {next ? (
           <button type="button" className="btn" onClick={function () { props.onJump(next.ch.id, next.it.id); }}>
             Continue: {next.ch.short} · {next.it.t}
